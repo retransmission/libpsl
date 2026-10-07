@@ -2,17 +2,21 @@
 # This is just the minimum subset needed for building an embedded
 # static library into Transmission.
 
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.13)
+
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" LIBPSL_VERSION LIMIT_COUNT 1)
 
 project(psl
-  VERSION 0.21.1.0 # when changing this, must set LIBPSL_VERSION_NUMBER too
+  VERSION ${LIBPSL_VERSION}
   LANGUAGES C
 )
-set(LIBPSL_VERSION_NUMBER 0x001501)
 set(LIBPSL_VERSION_MAJOR ${psl_VERSION_MAJOR})
 set(LIBPSL_VERSION_MINOR ${psl_VERSION_MINOR})
 set(LIBPSL_VERSION_PATCH ${psl_VERSION_PATCH})
-set(LIBPSL_VERSION "${psl_VERSION_MAJOR}.${psl_VERSION_MINOR}.${psl_VERSION_PATCH}")
+math(EXPR LIBPSL_VERSION_NUMBER
+  "(${LIBPSL_VERSION_MAJOR} << 16) | (${LIBPSL_VERSION_MINOR} << 8) | ${LIBPSL_VERSION_PATCH}"
+  OUTPUT_FORMAT HEXADECIMAL
+)
 
 add_definitions(
   -DPACKAGE_VERSION=\"${LIBPSL_VERSION}\"
