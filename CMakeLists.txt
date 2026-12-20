@@ -4,7 +4,7 @@
 
 cmake_minimum_required(VERSION 3.13)
 
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS version.txt)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt")
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" LIBPSL_VERSION LIMIT_COUNT 1)
 
 project(psl
@@ -19,18 +19,9 @@ math(EXPR LIBPSL_VERSION_NUMBER
   OUTPUT_FORMAT HEXADECIMAL
 )
 
-add_definitions(
-  -DPACKAGE_VERSION=\"${LIBPSL_VERSION}\"
-  -DBUILDING_PSL=1
-  -DPSL_STATIC=1
-
-  # ensure that builtin list is enabled even though the client code
-  # is going to ensure utf8 + lowercase instead of bundling more
-  # dependencies here (e.g. libidn2, libunistring)
-  -DENABLE_BUILTIN=1
-)
-
 set(PSL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/list/public_suffix_list.dat")
+set(SUFFIXES_DAFSA_H "${CMAKE_CURRENT_BINARY_DIR}/suffixes_dafsa.h")
+set(LIBPSL_H "${CMAKE_CURRENT_BINARY_DIR}/include/libpsl.h")
 
 find_program(
   PYTHON python
@@ -39,29 +30,48 @@ find_program(
   REQUIRED
 )
 add_custom_command(
-  OUTPUT suffixes_dafsa.h
+  OUTPUT "${SUFFIXES_DAFSA_H}"
   COMMAND "${PYTHON}"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/psl-make-dafsa"
   --output-format=cxx+
   "${PSL_FILE}"
-  "${CMAKE_CURRENT_BINARY_DIR}/suffixes_dafsa.h"
+  "${SUFFIXES_DAFSA_H}"
   DEPENDS "${PSL_FILE}" "${CMAKE_CURRENT_SOURCE_DIR}/src/psl-make-dafsa"
   VERBATIM
 )
 
 configure_file(
   "${CMAKE_CURRENT_SOURCE_DIR}/include/libpsl.h.in"
-  "${CMAKE_CURRENT_BINARY_DIR}/libpsl.h"
+  "${LIBPSL_H}"
 )
 
 add_library(${PROJECT_NAME} STATIC
   src/lookup_string_in_fixed_set.c
   src/psl.c
-  suffixes_dafsa.h
+  "${SUFFIXES_DAFSA_H}"
 )
 
-target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
+target_compile_definitions(${PROJECT_NAME}
+  PRIVATE
+    "PACKAGE_VERSION=\"${LIBPSL_VERSION}\""
+    BUILDING_PSL=1
+    PSL_STATIC=1
+
+    # ensure that builtin list is enabled even though the client code
+    # is going to ensure utf8 + lowercase instead of bundling more
+    # dependencies here (e.g. libidn2, libunistring)
+    ENABLE_BUILTIN=1
+)
+
+target_include_directories(${PROJECT_NAME}
+  PUBLIC
+    "${CMAKE_CURRENT_BINARY_DIR}/include"
+  PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}"
+)
 add_library(psl::psl ALIAS ${PROJECT_NAME})
 
-install(TARGETS ${PROJECT_NAME} DESTINATION lib)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/libpsl.h" DESTINATION include)
+if(PROJECT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+  install(TARGETS ${PROJECT_NAME} DESTINATION lib)
+  install(FILES "${LIBPSL_H}" DESTINATION include)
+endif()
