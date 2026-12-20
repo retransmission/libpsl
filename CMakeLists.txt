@@ -4,6 +4,7 @@
 
 cmake_minimum_required(VERSION 3.13)
 
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS version.txt)
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" LIBPSL_VERSION LIMIT_COUNT 1)
 
 project(psl
@@ -29,7 +30,7 @@ add_definitions(
   -DENABLE_BUILTIN=1
 )
 
-set(PSL_FILE "${CMAKE_SOURCE_DIR}/list/public_suffix_list.dat")
+set(PSL_FILE "${CMAKE_CURRENT_SOURCE_DIR}/list/public_suffix_list.dat")
 
 find_program(
   PYTHON python
@@ -37,34 +38,30 @@ find_program(
   HINTS /usr/pkg/bin
   REQUIRED
 )
-add_custom_target(
-  "suffixes_dafsa.h"
-  ALL
-  "${PYTHON}"
-  "${CMAKE_SOURCE_DIR}/src/psl-make-dafsa"
+add_custom_command(
+  OUTPUT suffixes_dafsa.h
+  COMMAND "${PYTHON}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/psl-make-dafsa"
   --output-format=cxx+
   "${PSL_FILE}"
-  "${CMAKE_BINARY_DIR}/suffixes_dafsa.h"
+  "${CMAKE_CURRENT_BINARY_DIR}/suffixes_dafsa.h"
+  DEPENDS "${PSL_FILE}" "${CMAKE_CURRENT_SOURCE_DIR}/src/psl-make-dafsa"
+  VERBATIM
 )
 
 configure_file(
-  "${CMAKE_SOURCE_DIR}/include/libpsl.h.in"
-  "${CMAKE_BINARY_DIR}/libpsl.h"
+  "${CMAKE_CURRENT_SOURCE_DIR}/include/libpsl.h.in"
+  "${CMAKE_CURRENT_BINARY_DIR}/libpsl.h"
 )
 
 add_library(${PROJECT_NAME} STATIC
   src/lookup_string_in_fixed_set.c
   src/psl.c
+  suffixes_dafsa.h
 )
 
-include_directories(
-  "${CMAKE_BINARY_DIR}"
-)
-
-add_dependencies(
-  "${PROJECT_NAME}"
-  "suffixes_dafsa.h"
-)
+target_include_directories(${PROJECT_NAME} PUBLIC "${CMAKE_CURRENT_BINARY_DIR}")
+add_library(psl::psl ALIAS ${PROJECT_NAME})
 
 install(TARGETS ${PROJECT_NAME} DESTINATION lib)
-install(FILES "${CMAKE_BINARY_DIR}/libpsl.h" DESTINATION include)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/libpsl.h" DESTINATION include)
